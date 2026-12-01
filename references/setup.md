@@ -9,8 +9,8 @@ Check `~/.eb-meta-ads/venv/bin/python` (Mac) / `~/.eb-meta-ads/venv/Scripts/pyth
 Missing, or the buyer wants to update: run the installer yourself.
 - Mac: `bash ~/.claude/skills/eb-meta-ads/install/install.sh`
   (if the skill isn't in `~/.claude/skills` yet: download
-  https://github.com/EduardoLM0102/eb-meta-ads/archive/refs/heads/main.zip, unzip it in Downloads and
-  run `~/Downloads/eb-meta-ads-main/install/install.sh`; Windows: `install\install.ps1` in the same folder)
+  https://github.com/EduardoEverBridal/eb-skill/archive/refs/heads/main.zip, unzip it in Downloads and
+  run `~/Downloads/eb-skill-main/install/install.sh`; Windows: `install\install.ps1` in the same folder)
 - Windows: `powershell -ExecutionPolicy Bypass -File "$HOME\.claude\skills\eb-meta-ads\install\install.ps1"`
 It ends with "All set." If it stops, show the buyer the last lines and tell them to send them to Edu.
 Run it in the background with a long timeout: the browser download takes a few minutes.

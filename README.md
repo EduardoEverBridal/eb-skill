@@ -11,11 +11,11 @@ You decide what to pause, what goes live, and whether you post in Slack or Claud
 
 Mac, paste this into Claude Code:
 
-    Download https://github.com/EduardoLM0102/eb-meta-ads/archive/refs/heads/main.zip into ~/Downloads, unzip it, and run ~/Downloads/eb-meta-ads-main/install/install.sh
+    Download https://github.com/EduardoEverBridal/eb-skill/archive/refs/heads/main.zip into ~/Downloads, unzip it, and run ~/Downloads/eb-skill-main/install/install.sh
 
 Windows, paste this into Claude Code:
 
-    Download https://github.com/EduardoLM0102/eb-meta-ads/archive/refs/heads/main.zip into Downloads, unzip it, and run Downloads\eb-meta-ads-main\install\install.ps1 with PowerShell (ExecutionPolicy Bypass)
+    Download https://github.com/EduardoEverBridal/eb-skill/archive/refs/heads/main.zip into Downloads, unzip it, and run Downloads\eb-skill-main\install\install.ps1 with PowerShell (ExecutionPolicy Bypass)
 
 Then restart Claude Code and type: `set up eb-meta-ads` (new install) or `update eb-meta-ads`
 (you had it before: Claude shows what's new). Your logins and settings in `~/.eb-meta-ads` stay as they are.

@@ -157,7 +157,7 @@
     "_note": "'Meta Upload Staging' folder shared 'Anyone with the link' (Viewer), created by Edu 2026-11-19 inside Sans Souci's Playbook; it can be moved anywhere, the id stays. Creatives are copied here for Meta to fetch, then trashed. Meta can only fetch Drive images from lh3.googleusercontent.com/d/<id>=s0 (drive.usercontent.google.com blocks fetchers via robots.txt)."
   },
   "update": {
-    "repo": "EduardoLM0102/eb-meta-ads",
+    "repo": "EduardoEverBridal/eb-skill",
     "branch": "main",
     "_note": "scripts/update.py checks GitHub's VERSION at the start of every run and installs a newer copy. To ship a change: edit, bump VERSION, add a CHANGELOG entry, push."
   }
