@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Screenshot Merger</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --line: #272c36;
+    --text: #e7e9ee;
+    --muted: #949bab;
+    --accent: #6ea8fe;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f6f7f9;
+      --panel: #ffffff;
+      --line: #e2e5ea;
+      --text: #1a1d23;
+      --muted: #6b7280;
+      --accent: #2563eb;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+  }
+  header {
+    padding: 20px 24px 12px;
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+  h1 { font-size: 18px; margin: 0; font-weight: 600; letter-spacing: -0.01em; }
+  header p { margin: 0; color: var(--muted); font-size: 13px; }
+  main { padding: 0 24px 40px; max-width: 1200px; }
+
+  #drop {
+    border: 2px dashed var(--line);
+    border-radius: 12px;
+    background: var(--panel);
+    padding: 40px 20px;
+    text-align: center;
+    color: var(--muted);
+    transition: border-color .15s, background .15s;
+    cursor: pointer;
+  }
+  #drop.hot { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--panel)); color: var(--text); }
+  #drop strong { color: var(--text); font-weight: 600; }
+  #drop small { display: block; margin-top: 6px; font-size: 12px; }
+
+  #strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 16px;
+    min-height: 0;
+  }
+  .thumb {
+    position: relative;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--panel);
+    padding: 6px;
+    cursor: grab;
+    user-select: none;
+  }
+  .thumb.dragging { opacity: .35; }
+  .thumb img { display: block; height: 84px; width: auto; max-width: 220px; object-fit: contain; border-radius: 4px; }
+  .thumb .idx {
+    position: absolute; top: 2px; left: 2px;
+    background: rgba(0,0,0,.65); color: #fff;
+    font-size: 11px; line-height: 1; padding: 3px 5px; border-radius: 4px;
+  }
+  .thumb .x {
+    position: absolute; top: 2px; right: 2px;
+    background: rgba(0,0,0,.65); color: #fff;
+    border: 0; border-radius: 4px; cursor: pointer;
+    font-size: 11px; line-height: 1; padding: 3px 5px;
+  }
+
+  .controls {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 18px;
+    margin: 20px 0 16px; padding: 14px 16px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  }
+  .controls label { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); }
+  .controls select, .controls input[type=number] {
+    background: var(--bg); color: var(--text);
+    border: 1px solid var(--line); border-radius: 6px;
+    padding: 5px 7px; font: inherit; font-size: 13px;
+  }
+  .controls input[type=number] { width: 68px; }
+  .controls input[type=color] {
+    width: 30px; height: 26px; padding: 0; border: 1px solid var(--line);
+    border-radius: 6px; background: none; cursor: pointer;
+  }
+
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  button.primary, button.ghost {
+    font: inherit; font-size: 14px; font-weight: 500;
+    padding: 9px 18px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--line);
+  }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.ghost { background: var(--panel); color: var(--text); }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+
+  #out { margin-top: 24px; }
+  #out h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; margin: 0 0 10px; }
+  #canvasWrap {
+    border: 1px solid var(--line); border-radius: 10px; background: var(--panel);
+    padding: 12px; overflow: auto;
+  }
+  #canvas { max-width: 100%; height: auto; display: block; }
+  #status { margin-top: 10px; font-size: 13px; color: var(--muted); min-height: 20px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Screenshot Merger</h1>
+  <p>Drop images, hit merge, save.</p>
+</header>
+
+<main>
+  <div id="drop">
+    <strong>Drop screenshots here</strong>
+    <small>or click to pick files &middot; or press &#8984;V to paste from clipboard</small>
+  </div>
+  <input type="file" id="picker" accept="image/*" multiple class="hidden">
+
+  <div id="strip"></div>
+
+  <div class="controls">
+    <label>Direction
+      <select id="dir">
+        <option value="h" selected>Horizontal</option>
+        <option value="v">Vertical</option>
+      </select>
+    </label>
+    <label>Size
+      <select id="fit">
+        <option value="none" selected>Keep original</option>
+        <option value="max">Match tallest</option>
+        <option value="min">Match shortest</option>
+      </select>
+    </label>
+    <label>Align
+      <select id="align">
+        <option value="center" selected>Center</option>
+        <option value="start">Start</option>
+        <option value="end">End</option>
+      </select>
+    </label>
+    <label>Gap <input type="number" id="gap" value="0" min="0" max="400"></label>
+    <label>Padding <input type="number" id="pad" value="0" min="0" max="400"></label>
+    <label>Background <input type="color" id="bg" value="#ffffff"></label>
+    <label><input type="checkbox" id="transparent"> Transparent</label>
+  </div>
+
+  <div class="actions">
+    <button class="primary" id="merge" disabled>Merge</button>
+    <button class="ghost" id="download" disabled>Download PNG</button>
+    <button class="ghost" id="copy" disabled>Copy to clipboard</button>
+    <button class="ghost" id="clear" disabled>Clear</button>
+  </div>
+
+  <div id="out" class="hidden">
+    <h2>Result</h2>
+    <div id="canvasWrap"><canvas id="canvas"></canvas></div>
+  </div>
+  <div id="status"></div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const drop = $('drop'), picker = $('picker'), strip = $('strip'), canvas = $('canvas');
+const status = $('status');
+let images = [];   // { img, name }
+let dragIdx = null;
+
+function say(msg) { status.textContent = msg || ''; }
+
+async function addFiles(files) {
+  const list = [...files].filter(f => f.type.startsWith('image/'));
+  if (!list.length) return;
+  for (const f of list) {
+    const url = URL.createObjectURL(f);
+    try {
+      const img = await new Promise((res, rej) => {
+        const i = new Image();
+        i.onload = () => res(i);
+        i.onerror = () => rej(new Error('could not decode ' + f.name));
+        i.src = url;
+      });
+      images.push({ img, name: f.name || 'pasted' });
+    } catch (e) {
+      say(e.message);
+    }
+  }
+  render();
+}
+
+function render() {
+  strip.innerHTML = '';
+  images.forEach((it, i) => {
+    const el = document.createElement('div');
+    el.className = 'thumb';
+    el.draggable = true;
+    el.title = it.name + ' — ' + it.img.naturalWidth + '×' + it.img.naturalHeight;
+    el.innerHTML = '<span class="idx">' + (i + 1) + '</span><button class="x" title="Remove">✕</button>';
+    const thumbImg = new Image();
+    thumbImg.src = it.img.src;
+    el.appendChild(thumbImg);
+
+    el.querySelector('.x').onclick = e => { e.stopPropagation(); images.splice(i, 1); render(); };
+    el.ondragstart = () => { dragIdx = i; el.classList.add('dragging'); };
+    el.ondragend = () => { dragIdx = null; el.classList.remove('dragging'); };
+    el.ondragover = e => e.preventDefault();
+    el.ondrop = e => {
+      e.preventDefault(); e.stopPropagation();
+      if (dragIdx === null || dragIdx === i) return;
+      const [moved] = images.splice(dragIdx, 1);
+      images.splice(i, 0, moved);
+      render();
+    };
+    strip.appendChild(el);
+  });
+
+  const has = images.length > 0;
+  $('merge').disabled = !has;
+  $('clear').disabled = !has;
+  if (!has) {
+    $('out').classList.add('hidden');
+    $('download').disabled = $('copy').disabled = true;
+  }
+  say(has ? images.length + ' image' + (images.length > 1 ? 's' : '') + ' — drag the thumbnails to reorder' : '');
+}
+
+function merge() {
+  if (!images.length) return;
+  const horiz = $('dir').value === 'h';
+  const fit = $('fit').value;
+  const align = $('align').value;
+  const gap = +$('gap').value || 0;
+  const pad = +$('pad').value || 0;
+  const transparent = $('transparent').checked;
+
+  // Cross-axis is height when merging horizontally, width when vertically.
+  const cross = images.map(it => horiz ? it.img.naturalHeight : it.img.naturalWidth);
+  let target = null;
+  if (fit === 'max') target = Math.max(...cross);
+  if (fit === 'min') target = Math.min(...cross);
+
+  const boxes = images.map(it => {
+    const w = it.img.naturalWidth, h = it.img.naturalHeight;
+    if (target === null) return { w, h };
+    const s = target / (horiz ? h : w);
+    return { w: Math.round(w * s), h: Math.round(h * s) };
+  });
+
+  const mainSize = boxes.reduce((a, b) => a + (horiz ? b.w : b.h), 0) + gap * (boxes.length - 1);
+  const crossSize = Math.max(...boxes.map(b => horiz ? b.h : b.w));
+
+  canvas.width = (horiz ? mainSize : crossSize) + pad * 2;
+  canvas.height = (horiz ? crossSize : mainSize) + pad * 2;
+
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (!transparent) {
+    ctx.fillStyle = $('bg').value;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
+  let cursor = pad;
+  boxes.forEach((b, i) => {
+    const slack = crossSize - (horiz ? b.h : b.w);
+    const offset = align === 'start' ? 0 : align === 'end' ? slack : Math.round(slack / 2);
+    const x = horiz ? cursor : pad + offset;
+    const y = horiz ? pad + offset : cursor;
+    ctx.drawImage(images[i].img, x, y, b.w, b.h);
+    cursor += (horiz ? b.w : b.h) + gap;
+  });
+
+  $('out').classList.remove('hidden');
+  $('download').disabled = false;
+  $('copy').disabled = !(navigator.clipboard && window.ClipboardItem);
+  say('Merged ' + images.length + ' images → ' + canvas.width + '×' + canvas.height + ' px');
+}
+
+function stamp() {
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+}
+
+$('merge').onclick = merge;
+$('clear').onclick = () => { images = []; render(); say(''); };
+
+$('download').onclick = () => {
+  canvas.toBlob(blob => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'merged-' + stamp() + '.png';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }, 'image/png');
+};
+
+$('copy').onclick = () => {
+  canvas.toBlob(async blob => {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      say('Copied to clipboard');
+    } catch (e) {
+      say('Copy failed: ' + e.message + ' — use Download instead');
+    }
+  }, 'image/png');
+};
+
+drop.onclick = () => picker.click();
+picker.onchange = e => { addFiles(e.target.files); picker.value = ''; };
+
+['dragenter', 'dragover'].forEach(ev =>
+  drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('hot'); }));
+['dragleave', 'drop'].forEach(ev =>
+  drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('hot'); }));
+drop.addEventListener('drop', e => addFiles(e.dataTransfer.files));
+
+// Let the whole window accept drops, not just the box.
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => {
+  e.preventDefault();
+  if (!drop.contains(e.target) && !strip.contains(e.target)) addFiles(e.dataTransfer.files);
+});
+
+window.addEventListener('paste', e => {
+  const files = [...(e.clipboardData?.files || [])];
+  if (files.length) { e.preventDefault(); addFiles(files); }
+});
+
+$('transparent').onchange = e => { $('bg').disabled = e.target.checked; };
+render();
+</script>
+</body>
+</html>

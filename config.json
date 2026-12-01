@@ -1,0 +1,153 @@
+{
+  "_note": "EverBridal Meta Ads skill settings. Edit here, not in SKILL.md.",
+  "tiers": {
+    "_source": "Dashboard tiers (eb-b2c-dashboard 'Custom: <=$8 / >$12', 7-day CPL). Green <= $8 also matches the CSM 101 deck.",
+    "green_max_cpl": 8.0,
+    "yellow_max_cpl": 12.0,
+    "red_above_cpl": 12.0,
+    "min_leads_for_tier": 3,
+    "_min_leads_note": "Under 3 leads in the last 7 days the account tier is judged on spend vs the red line, not CPL."
+  },
+  "ad_cut_rules": {
+    "_note": "Suggestions only. The buyer confirms every pause.",
+    "red_cpl_with_leads": "ad has >= 1 lead and its 7-day CPL is above tiers.red_above_cpl",
+    "spent_without_lead_multiple": 1.0,
+    "_spent_without_lead_note": "ad has 0 leads and spent >= 1.0 x red_above_cpl in 7 days",
+    "low_delivery_share": 0.05,
+    "_low_delivery_note": "ad got < 5% of the campaign's 7-day spend and has been live >= 4 days = Meta isn't delivering it",
+    "min_days_live": 4
+  },
+  "utm_url_tags": "utm_source=Meta+Ads&utm_medium={{adset.name}}&utm_campaign={{campaign.name}}&utm_content={{ad.name}}&campaign_id={{campaign.id}}&medium_id={{adset.id}}&content_id={{ad.id}}",
+  "_utm_source": "EB standard set by Edu 2026-11-19. Goes in the ad's URL parameters, never typed into the link itself.",
+  "cta_default": "LEARN_MORE",
+  "cta_allowed": [
+    "LEARN_MORE",
+    "SEE_DETAILS"
+  ],
+  "creatives_per_recurring_refresh": 3,
+  "creatives_per_launch": [
+    3,
+    5
+  ],
+  "date_preset": "last_7d",
+  "launch_defaults": {
+    "objective": "OUTCOME_LEADS",
+    "budget": "CBO daily, from the Launch task subtasks",
+    "conversion_location": "WEBSITE",
+    "conversion_event": "LEAD",
+    "radius_mi": 50,
+    "age_min": 18,
+    "age_max": 65,
+    "interests": "none",
+    "adset_name_format": "Broad | {city} 50mi | 18-65+"
+  },
+  "clickup": {
+    "workspace_board": "Meta Dashboard",
+    "list_id": "901416121155",
+    "fields": {
+      "current_cpl": {
+        "id": "55a658be-66e4-4b2a-ae7b-dff552f3bcee",
+        "name": "04 - Current CPL",
+        "type": "currency"
+      },
+      "daily_budget": {
+        "id": "86542ed5-3b62-4bc0-bc3f-f22fd1804315",
+        "name": "01 - Daily budget",
+        "type": "currency"
+      },
+      "ad_account": {
+        "id": "a7b14360-8d1a-4af3-9fe0-20fce4578243",
+        "name": "02 - Ad Account",
+        "type": "text"
+      }
+    },
+    "statuses": {
+      "red": [
+        "red - monday",
+        "red - wednesday"
+      ],
+      "yellow": [
+        "yellow - tuesday",
+        "yellow - thursday"
+      ],
+      "green": [
+        "green - friday (0)",
+        "green - friday (1)"
+      ],
+      "new": "new client - week 1 & 2",
+      "dump": "task dump"
+    },
+    "next_column": {
+      "red - monday": "red - wednesday",
+      "red - wednesday": "red - monday",
+      "yellow - tuesday": "yellow - thursday",
+      "yellow - thursday": "yellow - tuesday",
+      "green - friday (0)": "green - friday (1)",
+      "green - friday (1)": "green - friday (0)"
+    },
+    "tier_entry_column": {
+      "_note": "Tier change. Red: the next red day after today (urgent). Yellow: the next yellow day at least 2 days out (SOP example: red checked Wed -> yellow Tue). Moving INTO green from another tier: always green - friday (1) (Edu 2026-11-19).",
+      "red": {
+        "Mon": "red - wednesday",
+        "Tue": "red - wednesday",
+        "Wed": "red - monday",
+        "Thu": "red - monday",
+        "Fri": "red - monday"
+      },
+      "yellow": {
+        "Mon": "yellow - thursday",
+        "Tue": "yellow - thursday",
+        "Wed": "yellow - tuesday",
+        "Thu": "yellow - tuesday",
+        "Fri": "yellow - tuesday"
+      },
+      "green": {
+        "Mon": "green - friday (1)",
+        "Tue": "green - friday (1)",
+        "Wed": "green - friday (1)",
+        "Thu": "green - friday (1)",
+        "Fri": "green - friday (1)"
+      }
+    }
+  },
+  "slack": {
+    "mode": "files_only",
+    "_mode_note": "files_only = skill hands over the files and text, the buyer posts (default). When the buyer says 'send it' / 'post it' for a venue, run scripts/slack_post.py post: it posts AS THE BUYER through Slack's web page in the skill's own browser window (same profile as the map), then closes. NEVER post approval messages with the Slack connector/API (slack_send_message etc.): those carry the Claude badge.",
+    "recurring_approval_channel": "#01-facebook-approval-recurring-client",
+    "launch_approval_channel": "#05-facebook-approval",
+    "launch_announce_channel": "#06-facebook-launched",
+    "launch_setup_channel": "#04-facebook-set-up",
+    "launch_approval_tags": [
+      "client CSR",
+      "Val",
+      "Danielle"
+    ],
+    "launch_announce_tags": [
+      "Val",
+      "David",
+      "client CSR",
+      "Danielle"
+    ],
+    "workspace_domain": "everbridal.slack.com",
+    "team_id": "T01C9PGKRLP",
+    "channel_ids": {
+      "#01-facebook-approval-recurring-client": "C065MEM5JSK",
+      "#05-facebook-approval": "C032ERV3Y1Y"
+    },
+    "_channel_ids_note": "Add a channel here (open it in Slack web, id = last part of the URL) before slack_post.py can post there."
+  },
+  "refresh_due_days": 30,
+  "dashboard": {
+    "url": "https://eb-b2c-dashboard.vercel.app/?window=7d",
+    "_note": "Source of truth for which accounts a buyer works each day: venues where Publicist (FB) = buyer AND tier = today's tier. Session saved in ~/.eb-meta-ads/dashboard-session.json by `dashboard.py login`."
+  },
+  "drive": {
+    "staging_folder_id": "1mZaC2uw-5yvjSeMvx_faGoFODjjS4GDX",
+    "_note": "'Meta Upload Staging' folder shared 'Anyone with the link' (Viewer), created by Edu 2026-11-19 inside Sans Souci's Playbook; it can be moved anywhere, the id stays. Creatives are copied here for Meta to fetch, then trashed. Meta can only fetch Drive images from lh3.googleusercontent.com/d/<id>=s0 (drive.usercontent.google.com blocks fetchers via robots.txt)."
+  },
+  "update": {
+    "repo": "EduardoLM0102/eb-meta-ads",
+    "branch": "main",
+    "_note": "scripts/update.py checks GitHub's VERSION at the start of every run and installs a newer copy. To ship a change: edit, bump VERSION, add a CHANGELOG entry, push."
+  }
+}
