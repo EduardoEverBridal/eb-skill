@@ -134,7 +134,18 @@
       "#01-facebook-approval-recurring-client": "C065MEM5JSK",
       "#05-facebook-approval": "C032ERV3Y1Y"
     },
-    "_channel_ids_note": "Add a channel here (open it in Slack web, id = last part of the URL) before slack_post.py can post there."
+    "_channel_ids_note": "Add a channel here (open it in Slack web, id = last part of the URL) before slack_post.py can post there.",
+    "member_names": {
+      "_note": "Name as the dashboard / SOP writes it -> the person's name as Slack shows it in an @mention (read from the approval channels 2026-12-01). slack_post.py tags by the Slack name and refuses anything that isn't an exact match. A CSR missing here: add them (open the channel, copy the name from one of their @mentions).",
+      "Yessica": "Yess Lerma",
+      "Wendy": "Wendy Rosales",
+      "Sebastian": "Sebastian",
+      "Juliana": "Juli",
+      "Myriam": "Myriam Socarras",
+      "Jineth": "Jineth Camila T",
+      "Val": "Val",
+      "David": "David Gonzalez"
+    }
   },
   "refresh_due_days": 30,
   "dashboard": {

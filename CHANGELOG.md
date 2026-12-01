@@ -9,8 +9,13 @@ Newest first. Each `## <version>` is shown to the buyer once, right after their 
   with copy.png, map.png and the link, then closes. Works for #01 (recurring) and #05 (launches).
   It won't post twice: if someone already posted "Preview <Venue> for approval" in the last 20 hours,
   it stops and tells you who.
-- The real Ads Manager map is more reliable: it retries, and says why if it had to draw one instead.
-- The skill now updates itself from GitHub at the start of each run.
+- Faster runs: the skill remembers each venue (card, ad account, folders, map pin) after the first
+  visit, does its lookups in batches, and reuses the Ads Manager map while the targeting is the same.
+- Every new ad is checked word by word against what was planned (page, headline, button, copy) before
+  the approval images are handed over.
+- The real Ads Manager map retries, and says why if it had to draw one instead.
+- The skill updates itself from GitHub at the start of each session. If a new version doesn't pass its
+  self-test on your computer, the previous one is put back automatically.
 
 **After updating:** if the buyer wants Claude to post in Slack for them, run setup.md step 4b (sign in
 to the EverBridal Slack once in the skill's window; click Cancel when it asks to open the Slack app).

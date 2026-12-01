@@ -65,11 +65,13 @@ destination = brochure URL, URL parameters = `config.json > utm_url_tags`.
 
 ## 7. Approval kit
 
-Same as recurring step 7 with `"channel": "#05-facebook-approval"` and tags = the CSR, Val and
-Danielle. `map` = act + the new ad set id + the lat/lng from step 3. The folder opens by itself; send the
+Same as recurring step 7 (manifest by `ad_id`, text check, one look at merged.png) with
+`"channel": "#05-facebook-approval"` and `"tags": ["<CSR>", "Val", "Danielle"]`. `map` = act + the new ad set id + the lat/lng from step 3. The folder opens by itself; send the
 short message from SKILL.md (main message "Preview <Venue> for approval", thread: copy.png, map.png).
 If the buyer says "send it", `slack_post.py post` posts it in #05-facebook-approval with all three tags
-(manifest `"tags": ["<CSR>", "Val", "Danielle"]`, CSR's name as Slack shows it).
+(names as the dashboard / SOP write them; `config.json > slack.member_names` turns them into Slack names).
+At the end, save the venue file (`venue.py save`, recurring step 0) so the first recurring visit starts
+with every id already known.
 
 ## 8. While waiting: ClickUp card (`references/clickup.md` > New card)
 

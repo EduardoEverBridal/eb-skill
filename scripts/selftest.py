@@ -26,7 +26,12 @@ def main():
         mock = os.path.join(tmp, "mock.html")
         open(mock, "w", encoding="utf-8").write(MOCK)
         url = "file://" + mock.replace("\\", "/") if os.name != "nt" else "file:///" + mock.replace("\\", "/")
-        shots, copies = k.shoot([{"name": "Test Ad 1", "preview_url": url}, {"name": "Test Ad 2", "preview_url": url}], tmp)
+        shots, copies, seen = k.shoot([{"name": "Test Ad 1", "preview_url": url}, {"name": "Test Ad 2", "preview_url": url}], tmp)
+        if seen[0]["headline"] != "Headline" or seen[0]["cta"] != "Learn more" or "test copy" not in seen[0]["body"]:
+            print(f"  !!  reading the ad's words off the preview: {seen[0]}")
+            ok = False
+        else:
+            print("  ok  reads headline, button and copy off the preview")
         h = Image.open(shots[0]).height
         with sync_playwright() as p:
             b = p.chromium.launch()
@@ -43,6 +48,17 @@ def main():
         print("  ok  merge + copy")
     except Exception as e:
         print(f"  !!  screenshots: {e}")
+        ok = False
+    try:  # every script must at least load
+        import py_compile
+        for f in sorted(os.listdir(HERE)):
+            if f.endswith(".py"):
+                py_compile.compile(os.path.join(HERE, f), doraise=True)
+        import json
+        json.load(open(os.path.join(HERE, "..", "config.json"), encoding="utf-8"))
+        print("  ok  scripts + config load")
+    except Exception as e:
+        print(f"  !!  scripts/config: {e}")
         ok = False
     try:
         import targeting_map as m

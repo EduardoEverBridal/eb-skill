@@ -8,7 +8,11 @@ Prints one of:
   UP_TO_DATE <version>
   UPDATE_CHECK_SKIPPED (<reason>)          offline / GitHub unreachable: carry on with the installed copy
   UPDATED <old> -> <new>                   followed by the CHANGELOG entries since <old>
-  UPDATE_FAILED (<reason>)                 the installed copy is unchanged
+  UPDATE_FAILED (<reason>)                 the installed copy is unchanged (or was put back)
+
+Safety net: the current version is copied to ~/.eb-meta-ads/backup first. After the new files are in,
+the self-test runs; if it fails, the previous version is put back and that release is skipped until a
+newer one is published.
 
 Only the skill folder is replaced. The buyer's own things (~/.eb-meta-ads: logins, sessions, profile,
 work files) are never touched. The installer (Python packages, browser) only re-runs when the
@@ -31,8 +35,9 @@ SKILL = os.path.dirname(HERE)
 CFG = json.load(open(os.path.join(SKILL, "config.json"), encoding="utf-8"))
 REPO = CFG["update"]["repo"]
 BRANCH = CFG["update"].get("branch", "main")
-RAW = f"https://raw.githubusercontent.com/{REPO}/{BRANCH}/"
-ZIP = f"https://codeload.github.com/{REPO}/zip/refs/heads/{BRANCH}"
+# (the EB_UPDATE_* / EB_META_ADS_HOME variables exist only so the updater itself can be tested)
+RAW = os.environ.get("EB_UPDATE_RAW") or f"https://raw.githubusercontent.com/{REPO}/{BRANCH}/"
+ZIP = os.environ.get("EB_UPDATE_ZIP") or f"https://codeload.github.com/{REPO}/zip/refs/heads/{BRANCH}"
 SKIP = {"__pycache__", ".git", ".DS_Store"}
 
 
@@ -87,6 +92,29 @@ def changes_since(changelog, old):
     return "\n".join(out).strip()
 
 
+ENVDIR = os.environ.get("EB_META_ADS_HOME") or os.path.join(os.path.expanduser("~"), ".eb-meta-ads")
+BACKUP = os.path.join(ENVDIR, "backup")
+SKIPFILE = os.path.join(ENVDIR, "skip-version")
+
+
+def copy_tree(src, dst):
+    """Make dst hold exactly src's files (ignoring caches), without ever removing the folder itself."""
+    src_files = files(src)
+    for rel in sorted(src_files):
+        d = os.path.join(dst, rel)
+        os.makedirs(os.path.dirname(d), exist_ok=True)
+        shutil.copy2(os.path.join(src, rel), d)
+    for rel in files(dst) - src_files:
+        os.remove(os.path.join(dst, rel))
+
+
+def selftest():
+    r = subprocess.run([sys.executable, os.path.join(SKILL, "scripts", "selftest.py")],
+                       cwd=os.path.expanduser("~"), capture_output=True, text=True, timeout=300)
+    bad = [l.strip() for l in (r.stdout + r.stderr).splitlines() if "!!" in l or "Error" in l]
+    return r.returncode == 0, (bad[0] if bad else f"exit {r.returncode}")
+
+
 def run_installer():
     if os.name == "nt":
         cmd = ["powershell", "-ExecutionPolicy", "Bypass", "-File", os.path.join(SKILL, "install", "install.ps1")]
@@ -108,6 +136,12 @@ def check(force=False):
     if remote == old and not force:
         print(f"UP_TO_DATE {old}")
         return 0
+    try:
+        if open(SKIPFILE).read().strip() == remote and not force:
+            print(f"UP_TO_DATE {old} (release {remote} failed its self-test here and is skipped)")
+            return 0
+    except OSError:
+        pass
     tmp = tempfile.mkdtemp(prefix="eb-meta-ads-update-")
     try:
         zipfile.ZipFile(io.BytesIO(get(ZIP, timeout=60))).extractall(tmp)
@@ -118,19 +152,26 @@ def check(force=False):
                 raise RuntimeError(f"download looks incomplete (no {must})")
         need_install = tree_hash(SKILL, "install") != tree_hash(new, "install")
 
-        # replace in place: write every new file, then drop files the new version no longer has
-        new_files = files(new)
-        for rel in sorted(new_files):
-            dst = os.path.join(SKILL, rel)
-            os.makedirs(os.path.dirname(dst), exist_ok=True)
-            shutil.copy2(os.path.join(new, rel), dst)
-        for rel in files(SKILL) - new_files:
-            os.remove(os.path.join(SKILL, rel))
-        if os.name != "nt":
-            os.chmod(os.path.join(SKILL, "install", "install.sh"), 0o755)
-
-        if need_install:
-            run_installer()
+        # keep the current version, then put the new files in place
+        shutil.rmtree(BACKUP, ignore_errors=True)
+        copy_tree(SKILL, BACKUP)
+        try:
+            copy_tree(new, SKILL)
+            if os.name != "nt":
+                os.chmod(os.path.join(SKILL, "install", "install.sh"), 0o755)
+            if need_install:
+                run_installer()
+            ok, why = selftest()
+            if not ok:
+                raise RuntimeError(f"self-test failed on {remote}: {why}")
+        except Exception as e:
+            copy_tree(BACKUP, SKILL)  # put the previous version back
+            if os.name != "nt":
+                os.chmod(os.path.join(SKILL, "install", "install.sh"), 0o755)
+            os.makedirs(ENVDIR, exist_ok=True)
+            open(SKIPFILE, "w").write(remote)
+            print(f"UPDATE_FAILED ({e}; version {old} was put back and still works)")
+            return 1
         newv = local_version()
         print(f"UPDATED {old} -> {newv}" + (" (installer re-ran)" if need_install else ""))
         try:

@@ -33,7 +33,7 @@ Sans Souci 2026-11-19, pixel-identical, same Meta hash as a direct upload). No b
    `drive.usercontent.google.com`'s robots.txt, which blocks everything, so that URL always fails.
 3. `trash_file` the copy right away. The folder should be empty between runs; if you find old copies
    there, trash them too.
-Do all three per creative; up to 5 creatives is fine.
+Do each step for all creatives at once (one message per step); up to 5 creatives is fine.
 
 Fallback (staging folder missing or not public, `get_file_permissions` on the folder has no
 `type: anyone` entry, or Meta refuses the fetch): download through the buyer's browser and upload the
@@ -78,8 +78,9 @@ Never ask the buyer to upload in Ads Manager if either route can do it.
 5. Multi-advertiser ads (the checkbox at the top of the ad setup): new inline creatives default to
    `contextual_multi_ads` OPT_OUT. Keep it that way.
 
-**Verify** with `ads_get_ad_preview`: `additional_info.advantage_plus_creative_defaults` must list nothing
-turned on. If it does, fix with `ads_update_entity` on the ad before making the approval kit.
+**Verify** in each `ads_create_ad` reply: `active_errors` empty and every entry of
+`creative_features_spec` is `OPT_OUT`. Anything `OPT_IN`: fix with `ads_update_entity` on the ad before
+making the approval kit.
 
 ## Pause
 
@@ -88,6 +89,12 @@ published together with the new ads after approval.
 
 ## Preview + screenshots
 
-`ads_get_ad_preview` with `ad_id` and `ad_format: MOBILE_FEED_STANDARD` returns `preview_url`
-(works without login for about a day; very fresh drafts: retry with the `creative_id`). Feed it to
-`scripts/approval_kit.py`. Don't use `ads_get_ad_preview_screenshot` (app-only).
+`ads_get_ad_preview` with `ad_id` and `ad_format: MOBILE_FEED_STANDARD` (very fresh drafts: retry with
+the `creative_id`, and put that `creative_id` on the ad in the manifest). The reply's `preview_url` is
+~12,000 characters: never copy it. `scripts/approval_kit.py` finds it in the session log by the ad id
+(the link works without login for about a day). Don't use `ads_get_ad_preview_screenshot` (app-only).
+
+## Rounds
+
+Calls that don't depend on each other go in one message (all the uploads together, all the creatives
+together, all the ads together, all the previews together). Never one creative at a time.

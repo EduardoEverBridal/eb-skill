@@ -72,6 +72,12 @@ When the cluster is done, offer (don't push) the next tier from the priority tab
   files.json, per-ad screenshots, log.md).
 - `copy.png` is Meta's own preview with "See more" expanded. `map.png` is Ads Manager's own map when the
   buyer has a saved Facebook session (`meta_map.py`), otherwise a map drawn from the ad set's pin and radius.
+- `~/.eb-meta-ads/venues/<venue>.json` = what's already known about a venue (ids, links, map pin, quirks).
+  Read it first (`venue.py show`), save to it last (`venue.py save`): recurring.md step 0.
+
+**Keep runs short and cheap:** send independent tool calls together in one message (recurring.md marks
+the rounds); never copy a preview link or any long id list into a file by hand; check ads by the text
+`approval_kit.py` prints, opening only `merged.png`.
 
 ### Slack: the buyer posts, or the buyer says "send it"
 
@@ -91,8 +97,11 @@ and the URL, then closes. Then reply with the one line it prints (`POSTED ... <l
   sign in to the EverBridal Slack once (setup.md step 4b). Then run `post` again.
 - Channel = the manifest's `channel`: `#01-facebook-approval-recurring-client` for a recurring refresh,
   `#05-facebook-approval` for a new client launch (both in `config.json > slack.channel_ids`).
+- Tags: the manifest's `tags` are names as the dashboard / SOP write them; `config.json >
+  slack.member_names` maps them to Slack names (Yessica = "Yess Lerma"). A name missing there and not
+  unique in Slack is refused: ask the buyer for the person's Slack name and add it to the list.
 - It refuses (and sends nothing) if Slack opened a different conversation, if the message box has a
-  draft, if the @tag doesn't match a member, or if "Preview <Venue> for approval" was already posted in
+  draft, if a tag doesn't match exactly one member, or if "Preview <Venue> for approval" was already posted in
   that channel in the last 20 hours (another buyer got there first): tell the buyer who posted it.
 - Never test it with a real manifest: there is no test mode, every successful run posts for real.
 

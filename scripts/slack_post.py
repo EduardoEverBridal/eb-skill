@@ -57,17 +57,32 @@ def signed_in(page):
     return bool(page.evaluate(ME_JS, TEAM))
 
 
+SAFE_BUTTONS = ["no thanks", "not now", "close", "got it", "dismiss", "skip", "maybe later", "ok"]
+MODAL_JS = """(safe) => { const out = [];
+    for (const m of document.querySelectorAll('.ReactModalPortal .ReactModal__Overlay--after-open')) {
+        const btns = [...m.querySelectorAll('button')];
+        const label = b => ((b.innerText || b.getAttribute('aria-label') || '').trim().toLowerCase());
+        let hit = null;
+        for (const want of safe) { hit = btns.find(b => label(b) === want); if (hit) break; }
+        if (hit) { hit.click(); out.push('closed: ' + (m.innerText || '').trim().split('\\n').slice(0, 2).join(' / ')); }
+        else out.push('BLOCKED: ' + (m.innerText || '').trim().slice(0, 120).replace(/\\n/g, ' / '));
+    }
+    return out; }"""
+
+
 def dismiss_dialogs(page):
-    """Slack web asks 'Set yourself to active?' on load and the dialog blocks the page. Always answer
-    'No thanks' (never change the buyer's status). Also closes the 'open in desktop app' banner if any."""
-    for label in ("No thanks", "No Thanks", "Not now"):
-        b = page.get_by_role("button", name=label, exact=True)
-        try:
-            if b.count() and b.first.is_visible():
-                b.first.click()
-                page.wait_for_timeout(500)
-        except Exception:
-            pass
+    """Slack web throws pop-ups over the page ('Set yourself to active?', new-feature tips) and they
+    block the message box. Close each one through a harmless button only ('No thanks' before anything
+    else: never change the buyer's status). A pop-up with no such button stops the run: nothing is sent."""
+    for _ in range(4):
+        res = page.evaluate(MODAL_JS, SAFE_BUTTONS)
+        if not res:
+            return
+        blocked = [r for r in res if r.startswith("BLOCKED")]
+        if blocked:
+            raise RuntimeError("a Slack pop-up is in the way and has no close button: " + blocked[0][9:])
+        page.wait_for_timeout(700)
+    raise RuntimeError("a Slack pop-up keeps coming back")
 
 
 def open_slack(ctx, chan):
@@ -132,6 +147,7 @@ def composer_text(ed):
 
 
 def attach(page, ed, files):
+    dismiss_dialogs(page)
     inp = ed.evaluate_handle(FILE_INPUT_JS)
     if not inp.as_element():
         raise RuntimeError("attach button not found next to the message box")
@@ -143,25 +159,60 @@ def attach(page, ed, files):
         if not busy:
             break
     page.wait_for_timeout(1500)
+    dismiss_dialogs(page)
+
+
+def slack_name(name):
+    """Dashboard / SOP name -> the name Slack shows (config.json > slack.member_names)."""
+    names = {k.lower(): v for k, v in SL.get("member_names", {}).items() if not k.startswith("_")}
+    n = name.lstrip("@").strip()
+    return names.get(n.lower()) or names.get(n.split()[0].lower()), n
 
 
 def type_mention(page, ed, name):
-    """Type @name and pick Slack's suggestion, only if it really is that person."""
-    ed.type("@" + name, delay=40)
-    opt = page.locator('[role="listbox"] [role="option"]').first
+    """Type @name and pick Slack's suggestion, only when it is exactly that person."""
+    known, typed = slack_name(name)
+    want = known or typed
+    dismiss_dialogs(page)
+    ed.type("@" + want, delay=40)
+    opts = page.locator('[role="listbox"] [role="option"]')
     try:
-        opt.wait_for(state="visible", timeout=8000)
+        opts.first.wait_for(state="visible", timeout=8000)
     except Exception:
-        raise RuntimeError(f"Slack has no member matching @{name}")
-    label = (opt.inner_text() or "").strip()
-    if name.split()[0].lower() not in label.lower():
-        raise RuntimeError(f"first Slack suggestion for @{name} was '{label}', not posting")
-    page.keyboard.press("Tab")
+        raise RuntimeError(f"Slack has no member matching @{want}")
+    page.wait_for_timeout(600)
+    labels = [(opts.nth(i).inner_text() or "").strip() for i in range(min(opts.count(), 8))]
+    firsts = [re.split(r"[\n\u2022\u00b7]", l)[0].strip() for l in labels]  # display name = first chunk
+    if known:  # must be exactly the known Slack name
+        hits = [i for i, f in enumerate(firsts) if f.lower() == known.lower()]
+        if not hits:
+            hits = [i for i, l in enumerate(labels) if known.lower() in l.lower()]
+        if len(hits) != 1:
+            raise RuntimeError(f"@{known}: Slack suggested {firsts[:4]}, no single exact match, not posting")
+    else:  # not in the list: accept only if one single person matches the name
+        hits = [i for i, l in enumerate(labels) if typed.split()[0].lower() in l.lower()]
+        if len(hits) != 1:
+            raise RuntimeError(f"@{typed} isn't in config.json > slack.member_names and Slack suggested "
+                               f"{firsts[:4]}: not posting (add their Slack name to the list)")
+    opts.nth(hits[0]).click()
     page.wait_for_timeout(400)
-    return label.splitlines()[0]
+    return firsts[hits[0]]
+
+
+def clear_box(page, ed):
+    """Empty the message box (text only) so a failed run leaves no draft behind."""
+    try:
+        page.keyboard.press("Escape")
+        ed.click()
+        page.keyboard.press("ControlOrMeta+A")
+        page.keyboard.press("Backspace")
+        page.wait_for_timeout(400)
+    except Exception:
+        pass
 
 
 def send(page, ed):
+    dismiss_dialogs(page)
     ed.click()
     page.keyboard.press("Enter")
     for _ in range(20):
@@ -220,11 +271,19 @@ def post(manifest):
                 print("The message box already has a draft in it: not posting (clear it in Slack first)")
                 return 1
 
-            # 1) main message: merged.png + "Preview <Venue> for approval @CSR"
-            attach(page, ed, [merged])
+            # 1) main message: "Preview <Venue> for approval @CSR" + merged.png. Words and tags first:
+            #    if a tag can't be matched the box is wiped and nothing was attached yet.
             ed.click()
             ed.type(lead, delay=15)
-            picked = [type_mention(page, ed, t) for t in tags]
+            try:
+                picked = []
+                for t in tags:
+                    picked.append(type_mention(page, ed, t))
+                    ed.type(" ", delay=15)
+            except Exception:
+                clear_box(page, ed)
+                raise
+            attach(page, ed, [merged])
             sent_at = time.time()
             send(page, ed)
             main_sent = True
@@ -241,11 +300,13 @@ def post(manifest):
             if item is None:
                 raise RuntimeError("could not find the message just sent")
             ts = (item.get_attribute("id") or "").replace("message-list_", "")
+            dismiss_dialogs(page)
             item.hover()
             page.wait_for_timeout(600)
             btn = page.locator('[data-qa="start_thread"], button[aria-label="Reply in thread"]').first
             btn.click()
             page.wait_for_timeout(2500)
+            dismiss_dialogs(page)
             # the thread's message box is the right-most one
             boxes = page.locator(COMPOSER)
             tb, best = None, -1
